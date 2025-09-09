@@ -1,22 +1,24 @@
 package com.example.jdbc.todo.repository;
 
+import com.example.jdbc.todo.entity.Todo;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Repository;
-
-import com.example.jdbc.todo.entity.Todo;
+import static com.example.jdbc.todo.constants.SQLConstants.*;
 
 @Repository
 public class TodoRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
-    public TodoRepository(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public TodoRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
+        this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
     }
 
     private final RowMapper<Todo> rowMapper = (rs, rowNum) -> {
@@ -27,52 +29,39 @@ public class TodoRepository {
         return todo;
     };
 
-    private static final String GET_ALL_TODOS = """
-                SELECT * FROM todos
-            """;
-
-    private static final String GET_TODO_BY_ID = """
-                SELECT * FROM todos WHERE id = ?
-            """;
-
-    private static final String SAVE_TODO = """
-                INSERT INTO todos (title, completed) VALUES (?, ?)
-            """;
-
-    private static final String UPDATE_TODO = """
-                UPDATE todos SET title = ?, completed = ? WHERE id = ?
-            """;
-
-    private static final String DELETE_TODO = """
-                DELETE FROM todos WHERE id = ?
-            """;
-
     public List<Todo> findAll() {
-        return jdbcTemplate.query(GET_ALL_TODOS, rowMapper);
+        return namedParameterJdbcTemplate.query(GET_ALL_TODOS, rowMapper);
     }
 
     public Optional<Todo> findById(Integer id) {
+        MapSqlParameterSource params = new MapSqlParameterSource("id", id);
         try {
             return Optional.ofNullable(
-                    jdbcTemplate.queryForObject(GET_TODO_BY_ID, rowMapper, id));
+                    namedParameterJdbcTemplate.queryForObject(GET_TODO_BY_ID, params, rowMapper));
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
     }
 
     public int save(Todo todo) {
-        return jdbcTemplate.update(
-                SAVE_TODO,
-                todo.getTitle(), todo.getCompleted());
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        params.addValue("title", todo.getTitle());
+        params.addValue("completed", todo.getCompleted());
+
+        return namedParameterJdbcTemplate.update(SAVE_TODO, params);
     }
 
     public int update(Todo todo) {
-        return jdbcTemplate.update(
-                UPDATE_TODO,
-                todo.getTitle(), todo.getCompleted(), todo.getId());
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        params.addValue("id", todo.getId());
+        params.addValue("title", todo.getTitle());
+        params.addValue("completed", todo.getCompleted());
+
+        return namedParameterJdbcTemplate.update(UPDATE_TODO, params);
     }
 
     public int delete(int id) {
-        return jdbcTemplate.update(DELETE_TODO, id);
+        MapSqlParameterSource params = new MapSqlParameterSource("id", id);
+        return namedParameterJdbcTemplate.update(DELETE_TODO, params);
     }
 }
